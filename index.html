@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Class Leaderboard (View Only)</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f2f5; padding: 20px; }
+        .container { max-width: 900px; margin: auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        h1 { text-align: center; color: #1a73e8; margin-bottom: 20px; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; border-radius: 8px; overflow: hidden; }
+        th { background-color: #1a73e8; color: white; padding: 12px; text-align: left; }
+        td { padding: 12px; border-bottom: 1px solid #eee; text-align: center; }
+        tr:nth-child(even) { background-color: #f8f9fa; }
+        
+        /* Rank Styling */
+        .rank-1 { background-color: #fff9c4 !important; font-weight: bold; } /* Gold for winner */
+        .total-col { font-weight: bold; color: #d93025; }
+        .name-col { text-align: left; font-weight: 500; }
+        
+        .refresh-note { text-align: center; font-size: 0.8rem; color: #666; margin-top: 15px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🏆 Student Leaderboard</h1>
+    <div id="loading">Loading latest scores...</div>
+    <table id="leaderboard" style="display:none;">
+        <thead>
+            <tr id="headerRow">
+                <th>Rank</th>
+                <th>Name</th>
+                </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+    </table>
+    <p class="refresh-note">Data updates automatically when the teacher saves the spreadsheet.</p>
+</div>
+
+<script>
+    // PASTE YOUR PUBLISHED GOOGLE SHEETS LINK HERE
+    const sheetURL = 'YOUR_PUBLISHED_URL_HERE';
+
+    async function fetchScores() {
+        try {
+            const response = await fetch(sheetURL);
+            const text = await response.text();
+            
+            // Parse the HTML from Google Sheets to get table data
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(text, 'text/html');
+            const rows = Array.from(doc.querySelectorAll('table tr')).slice(1); // Skip header
+
+            let studentData = rows.map(row => {
+                const cells = Array.from(row.querySelectorAll('td'));
+                if (cells.length < 2) return null;
+                return {
+                    name: cells[0].innerText,
+                    scores: cells.slice(1, 13).map(c => c.innerText || "0"),
+                    total: parseFloat(cells[13]?.innerText) || 0
+                };
+            }).filter(s => s !== null);
+
+            // AUTO-SORT: Highest score to top
+            studentData.sort((a, b) => b.total - a.total);
+
+            renderTable(studentData);
+        } catch (error) {
+            document.getElementById('loading').innerText = "Error loading scores. Please check link.";
+        }
+    }
+
+    function renderTable(data) {
+        const headerRow = document.getElementById('headerRow');
+        const tbody = document.getElementById('tableBody');
+        
+        // Add Day headers if not already there
+        if(headerRow.children.length <= 2) {
+            for(let i=1; i<=12; i++) headerRow.innerHTML += `<th>D${i}</th>`;
+            headerRow.innerHTML += `<th>Total</th>`;
+        }
+
+        tbody.innerHTML = data.map((student, index) => `
+            <tr class="${index === 0 ? 'rank-1' : ''}">
+                <td>${index + 1}</td>
+                <td class="name-col">${student.name}</td>
+                ${student.scores.map(s => `<td>${s}</td>`).join('')}
+                <td class="total-col">${student.total}</td>
+            </tr>
+        `).join('');
+
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('leaderboard').style.display = 'table';
+    }
+
+    fetchScores();
+</script>
+</body>
+</html>
